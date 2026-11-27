@@ -1,9 +1,9 @@
 (function () {
   'use strict';
   var C = window.CURSO;
-  var P = window.PROVAS || { provas: [], simulado: [], minimo: 60, fafipa: '#' };
+  var P = window.PROVAS || { provas: [], materias: [], minimo: 60, fafipa: '#' };
   var KEY = 'agente-adm-curitiba-2026-v1';
-  var TABS = [['plano', 'Plano'], ['aula', 'Aula do dia'], ['exercicio', 'Exercício'], ['quiz', 'Quiz'], ['glossario', 'Glossário'], ['provas', 'Provas e simulado'], ['progresso', 'Progresso']];
+  var TABS = [['plano', 'Plano'], ['aula', 'Aula do dia'], ['exercicio', 'Exercício'], ['quiz', 'Quiz'], ['glossario', 'Glossário'], ['provas', 'Provas e simulados'], ['progresso', 'Progresso']];
   var LETRAS = ['A', 'B', 'C', 'D', 'E'];
 
   /* ---------- Estado e persistência ---------- */
@@ -372,8 +372,9 @@
       '<section class="grid2"><div class="card"><div class="sec-h"><h2 style="font-size:18px">Desempenho nos quizzes</h2></div>' + chartHtml() + '</div><div class="card"><div class="sec-h"><h2 style="font-size:18px">Marcos</h2></div><ul class="mile">' + ms + '</ul></div></section>';
   }
 
-  /* ---------- Aba: Provas e simulado ---------- */
-  var S = null; // sessão do simulado: { i, picks, phase }
+  /* ---------- Aba: Provas e simulados por matéria ---------- */
+  var S = null; // sessão: { m: id da matéria, i, picks, phase }
+  function matOf(id) { for (var i = 0; i < (P.materias || []).length; i++) if (P.materias[i].id === id) return P.materias[i]; return null; }
   function simPct(ok, total) { return Math.round(ok / total * 100); }
   function simPlacar(qs) {
     var ok = 0, err = 0;
@@ -388,41 +389,50 @@
       '<a class="btn sm" href="' + esc(p.ytBusca) + '" target="_blank" rel="noopener">Buscar resolução no YouTube</a>' +
       '<a class="btn sm" href="' + esc(p.edital) + '" target="_blank" rel="noopener">Edital</a></div></article>';
   }
+  function simRuns(id) { return (state.sim || []).filter(function (a) { return a.m === id; }); }
+  function srcCount(m) {
+    var c = { Douradina: 0, 'Prado Ferreira': 0, 'Ivaiporã': 0 };
+    m.questoes.forEach(function (q) { Object.keys(c).forEach(function (k) { if (q.src.indexOf(k) >= 0) c[k]++; }); });
+    return Object.keys(c).filter(function (k) { return c[k]; }).map(function (k) { return k + ' ' + c[k]; }).join(' · ');
+  }
+  function materiaCard(m) {
+    var runs = simRuns(m.id), best = runs.length ? Math.max.apply(null, runs.map(function (a) { return a.ok / a.total; })) : null;
+    return '<article class="card prova"><div class="dia-top"><span class="mono">SIMULADO</span><span class="chip mut">' + m.questoes.length + ' questões</span></div><h3>' + esc(m.nome) + '</h3>' +
+      '<p class="resumo">Assuntos de questões das provas: ' + esc(srcCount(m)) + '.</p>' +
+      '<div class="links"><button class="btn primary sm" type="button" data-act="sim-start" data-m="' + m.id + '">' + (runs.length ? 'Refazer' : 'Começar') + '</button>' +
+      (best !== null ? '<span class="chip ' + (best * 100 >= P.minimo ? 'ok' : 'warn') + '">Melhor: ' + Math.round(best * 100) + '% · ' + runs.length + 'x</span>' : '<span class="chip mut">sem tentativas</span>') + '</div></article>';
+  }
   function simHist() {
-    var at = (state.sim || []).slice(-5).reverse();
+    var at = (state.sim || []).filter(function (a) { return a.m; }).slice(-8).reverse();
     if (!at.length) return '<p class="vazio">Nenhuma tentativa ainda.</p>';
     return '<ul class="hist">' + at.map(function (a) {
-      var p = simPct(a.ok, a.total), d = new Date(a.at);
-      return '<li><span class="chip ' + (p >= P.minimo ? 'ok' : 'warn') + '">' + p + '%</span> ' + a.ok + ' de ' + a.total + ' · ' + d.toLocaleDateString('pt-BR') + '</li>';
+      var p = simPct(a.ok, a.total), d = new Date(a.at), m = matOf(a.m);
+      return '<li><span class="chip ' + (p >= P.minimo ? 'ok' : 'warn') + '">' + p + '%</span> ' + esc(m ? m.nome : a.m) + ' · ' + a.ok + ' de ' + a.total + ' · ' + d.toLocaleDateString('pt-BR') + '</li>';
     }).join('') + '</ul>';
   }
-  function simBreakdown(qs) {
-    var by = {};
-    S.picks.forEach(function (p, i) { var a = qs[i].area; by[a] = by[a] || { ok: 0, t: 0 }; by[a].t++; if (p === qs[i].c) by[a].ok++; });
-    return '<div class="actions" style="margin-top:6px">' + Object.keys(by).map(function (a) { return '<span class="chip ' + (by[a].ok / by[a].t * 100 >= P.minimo ? 'ok' : 'warn') + '">' + esc(a) + ': ' + by[a].ok + '/' + by[a].t + '</span>'; }).join('') + '</div>';
-  }
-  function simResultado(qs) {
-    var ok = 0, miss = [];
+  function simResultado(m) {
+    var qs = m.questoes, ok = 0, miss = [];
     S.picks.forEach(function (p, i) { if (p === qs[i].c) ok++; else miss.push(i); });
     var p = simPct(ok, qs.length), pass = p >= P.minimo;
     var h = simPlacar(qs);
-    h += '<section class="card"><div class="resultado"><div class="nota">' + ok + '/' + qs.length + '</div><div><span class="chip ' + (pass ? 'ok' : 'warn') + '">' + p + '% · ' + (pass ? 'acima' : 'abaixo') + ' da meta de ' + P.minimo + '%</span>' + simBreakdown(qs) +
-      '<p style="margin-top:10px;max-width:60ch">' + (pass ? 'Bom resultado. Agora abra o PDF de uma das provas e faça o caderno completo, cronometrado.' : 'Revise as áreas em âmbar, releia o conteúdo ligado a elas e refaça o simulado.') + '</p><div class="actions"><button class="btn primary" type="button" data-act="sim-restart">Refazer o simulado</button><button class="btn" type="button" data-act="sim-quit">Voltar às provas</button></div></div></div></section>';
+    h += '<section class="card"><div class="resultado"><div class="nota">' + ok + '/' + qs.length + '</div><div><span class="chip ' + (pass ? 'ok' : 'warn') + '">' + p + '% · ' + (pass ? 'acima' : 'abaixo') + ' da meta de ' + P.minimo + '%</span>' +
+      '<p style="margin-top:10px;max-width:60ch">' + (pass ? 'Bom resultado em ' + esc(m.nome) + '. Revise os erros abaixo e siga para outra matéria.' : 'Revise os erros abaixo, releia o conteúdo ligado a eles e refaça este simulado.') + '</p><div class="actions"><button class="btn primary" type="button" data-act="sim-restart">Refazer este simulado</button><button class="btn" type="button" data-act="sim-quit">Voltar às matérias</button></div></div></div></section>';
     if (miss.length) {
       h += '<section class="card"><div class="sec-h"><h2 style="font-size:18px">Para revisar</h2><p>' + miss.length + ' questão(ões) errada(s)</p></div><div class="erros">' + miss.map(function (i) {
         var q = qs[i];
-        return '<div class="erro"><p><b>Q' + (i + 1) + ' · ' + esc(q.area) + '.</b> ' + esc(q.p) + '</p><p>Resposta certa: ' + LETRAS[q.c] + ') ' + esc(q.o[q.c]) + ' ' + esc(q.e) + ' <span class="muted">(assunto de ' + esc(q.src) + ')</span></p></div>';
+        return '<div class="erro"><p><b>Q' + (i + 1) + '.</b> ' + esc(q.p) + '</p><p>Resposta certa: ' + LETRAS[q.c] + ') ' + esc(q.o[q.c]) + ' ' + esc(q.e) + ' <span class="muted">(assunto de ' + esc(q.src) + ')</span></p></div>';
       }).join('') + '</div></section>';
     }
     return h;
   }
   function renderProvas() {
-    var qs = P.simulado;
-    if (S && S.phase === 'done') return simResultado(qs);
-    if (S) {
+    var m = S ? matOf(S.m) : null;
+    if (S && m) {
+      var qs = m.questoes;
+      if (S.phase === 'done') return simResultado(m);
       var q = qs[S.i], ans = S.picks[S.i], answered = ans !== undefined;
       var h = simPlacar(qs);
-      h += '<section class="card"><div class="q-head"><span>QUESTÃO ' + (S.i + 1) + ' DE ' + qs.length + '</span><span>' + esc(q.area).toUpperCase() + '</span></div><p class="q-text">' + esc(q.p) + '</p><div class="opts" role="group" aria-label="Alternativas">';
+      h += '<section class="card"><div class="q-head"><span>QUESTÃO ' + (S.i + 1) + ' DE ' + qs.length + '</span><span>' + esc(m.nome).toUpperCase() + '</span></div><p class="q-text">' + esc(q.p) + '</p><div class="opts" role="group" aria-label="Alternativas">';
       q.o.forEach(function (o, k) {
         var cls = '';
         if (answered) { if (k === q.c) cls = 'ok'; else if (k === ans) cls = 'bad'; }
@@ -435,20 +445,21 @@
       }
       return h + '</section>';
     }
-    var best = (state.sim || []).length ? Math.max.apply(null, state.sim.map(function (a) { return a.ok / a.total; })) : null;
+    var total = (P.materias || []).reduce(function (t, x) { return t + x.questoes.length; }, 0);
     return '<section class="card"><div class="sec-h"><h2>Provas anteriores da FAFIPA (nível médio)</h2><span class="chip">' + P.provas.length + ' provas</span></div>' +
       '<p style="max-width:70ch">Três provas reais da banca do seu concurso, todas de cargos administrativos de nível médio. Cada cartão leva ao caderno em PDF, ao edital e a uma busca no YouTube pela resolução. O PDF traz a marcação de gabarito preliminar; para o definitivo, consulte o <a href="' + esc(P.fafipa) + '" target="_blank" rel="noopener">site da FAFIPA</a>.</p>' +
       '<p class="muted" style="font-size:13px;max-width:70ch;margin-top:8px">Os vídeos são links de busca, porque não consegui confirmar um vídeo específico resolvendo cada uma destas provas. Os cadernos ficam hospedados fora deste painel (QConcursos).</p></section>' +
       '<div class="grid3">' + P.provas.map(provaCard).join('') + '</div>' +
-      '<section class="card"><div class="sec-h"><h2>Simulado misto</h2><span class="chip">' + P.simulado.length + ' questões · ' + C.prova.alternativas + ' alternativas</span></div>' +
-      '<p style="max-width:68ch">Questões originais, reescritas a partir dos assuntos cobrados nas três provas acima (cada questão indica de qual prova veio o assunto). Mistura Português, Matemática, Informática, Direito e Administração. Tempo sugerido: 40 minutos. A meta é ' + P.minimo + '% de acertos, como na prova. Este simulado não altera o progresso dos Dias 1 a 3.</p>' +
-      '<div class="actions"><button class="btn primary" type="button" data-act="sim-start">' + ((state.sim || []).length ? 'Refazer o simulado' : 'Começar o simulado') + '</button>' + (best !== null ? '<span class="chip ' + (best * 100 >= P.minimo ? 'ok' : 'warn') + '">Melhor: ' + Math.round(best * 100) + '%</span>' : '') + '</div></section>' +
+      '<section class="card"><div class="sec-h"><h2>Simulados por matéria</h2><span class="chip">' + total + ' questões · ' + C.prova.alternativas + ' alternativas</span></div>' +
+      '<p style="max-width:70ch">Cada simulado reúne os assuntos cobrados pela FAFIPA naquela matéria nas três provas. As questões são originais (outro cenário e outros números) e cada uma indica a prova e a questão cujo assunto ela segue. Nenhuma matéria tem 30 questões completas nas provas (Específicos tem 55, que dividi em dois simulados), então cada simulado traz todas as que existem. A meta é ' + P.minimo + '%. Não altera o progresso dos Dias 1 a 3.</p>' +
+      '<p class="muted" style="font-size:13px;max-width:70ch;margin-top:8px">Ficaram de fora as questões sobre leis orgânicas e estatutos de Douradina, Prado Ferreira e Ivaiporã, e sobre a história local de cada cidade, porque não valem para Curitiba.</p></section>' +
+      '<div class="grid3">' + P.materias.map(materiaCard).join('') + '</div>' +
       '<section class="card"><div class="sec-h"><h2 style="font-size:18px">Últimas tentativas</h2></div>' + simHist() + '</section>';
   }
   function finishSim() {
-    var qs = P.simulado, ok = 0;
+    var m = matOf(S.m), qs = m.questoes, ok = 0;
     S.picks.forEach(function (p, i) { if (p === qs[i].c) ok++; });
-    state.sim = (state.sim || []).concat([{ ok: ok, total: qs.length, at: Date.now() }]).slice(-20);
+    state.sim = (state.sim || []).concat([{ m: m.id, ok: ok, total: qs.length, at: Date.now() }]).slice(-40);
     S.phase = 'done'; persist();
   }
 
@@ -501,10 +512,10 @@
       if (Q.i < qs.length - 1) Q.i++; else finishQuiz();
       renderAll(); window.scrollTo(0, 0); return;
     }
-    if (act === 'sim-start' || act === 'sim-restart') { S = { i: 0, picks: [], phase: 'q' }; renderAll(); window.scrollTo(0, 0); return; }
+    if (act === 'sim-start' || act === 'sim-restart') { S = { m: act === 'sim-start' ? el.getAttribute('data-m') : S.m, i: 0, picks: [], phase: 'q' }; renderAll(); window.scrollTo(0, 0); return; }
     if (act === 'sim-pick') { if (!S || S.picks[S.i] !== undefined) return; S.picks[S.i] = Number(el.getAttribute('data-k')); renderAll(); return; }
     if (act === 'sim-next') {
-      if (S.i < P.simulado.length - 1) S.i++; else finishSim();
+      if (S.i < matOf(S.m).questoes.length - 1) S.i++; else finishSim();
       renderAll(); window.scrollTo(0, 0); return;
     }
     if (act === 'sim-quit') { S = null; renderAll(); window.scrollTo(0, 0); return; }
