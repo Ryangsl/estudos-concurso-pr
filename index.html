@@ -274,6 +274,13 @@ td.n { font-family: var(--f-mono); white-space: nowrap; }
 .mile { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
 .mile li { display: flex; gap: 10px; align-items: center; }
 .vazio { color: var(--muted); font-size: 14px; }
+
+/* Provas e simulado */
+.prova { display: flex; flex-direction: column; gap: 8px; }
+.prova .resumo { font-size: 13.5px; color: var(--muted); }
+.prova .links { display: flex; gap: 8px; flex-wrap: wrap; margin-top: auto; padding-top: 8px; }
+.hist { list-style: none; display: grid; gap: 8px; }
+.hist li { font-size: 14px; display: flex; align-items: center; gap: 10px; }
 footer.fim { padding: 0 0 40px; color: var(--muted); font-size: 13px; }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
@@ -301,6 +308,7 @@ footer.fim { padding: 0 0 40px; color: var(--muted); font-size: 13px; }
 <main class="wrap" id="view" tabindex="-1"></main>
 <div class="wrap"><footer class="fim">Fonte: Edital Normativo nº 4/2026 – PMC (Anexos I, II e III e item 10). A prova considera a legislação na redação vigente na data de aplicação (item 20.19).</footer></div>
 <script src="conteudo.js"></script>
+<script src="provas.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

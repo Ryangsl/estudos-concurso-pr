@@ -1,12 +1,13 @@
 (function () {
   'use strict';
   var C = window.CURSO;
+  var P = window.PROVAS || { provas: [], simulado: [], minimo: 60, fafipa: '#' };
   var KEY = 'agente-adm-curitiba-2026-v1';
-  var TABS = [['plano', 'Plano'], ['aula', 'Aula do dia'], ['exercicio', 'Exercício'], ['quiz', 'Quiz'], ['glossario', 'Glossário'], ['progresso', 'Progresso']];
+  var TABS = [['plano', 'Plano'], ['aula', 'Aula do dia'], ['exercicio', 'Exercício'], ['quiz', 'Quiz'], ['glossario', 'Glossário'], ['provas', 'Provas e simulado'], ['progresso', 'Progresso']];
   var LETRAS = ['A', 'B', 'C', 'D', 'E'];
 
   /* ---------- Estado e persistência ---------- */
-  function blank() { return { v: 1, updatedAt: 0, checks: {}, ex: {}, attempts: [], study: {}, ui: { day: null } }; }
+  function blank() { return { v: 1, updatedAt: 0, checks: {}, ex: {}, attempts: [], sim: [], study: {}, ui: { day: null } }; }
   var state = blank();
   try { var raw = localStorage.getItem(KEY); if (raw) state = Object.assign(blank(), JSON.parse(raw)); } catch (e) { /* sem storage */ }
   var remoteRef = null, remoteTimer = null;
@@ -371,6 +372,86 @@
       '<section class="grid2"><div class="card"><div class="sec-h"><h2 style="font-size:18px">Desempenho nos quizzes</h2></div>' + chartHtml() + '</div><div class="card"><div class="sec-h"><h2 style="font-size:18px">Marcos</h2></div><ul class="mile">' + ms + '</ul></div></section>';
   }
 
+  /* ---------- Aba: Provas e simulado ---------- */
+  var S = null; // sessão do simulado: { i, picks, phase }
+  function simPct(ok, total) { return Math.round(ok / total * 100); }
+  function simPlacar(qs) {
+    var ok = 0, err = 0;
+    S.picks.forEach(function (p, i) { if (p === qs[i].c) ok++; else err++; });
+    var rest = qs.length - ok - err, resp = ok + err;
+    return '<section class="placar" aria-label="Placar do simulado"><div class="cell ok"><div class="lbl">Acertos</div><div class="val">' + ok + '</div></div><div class="cell bad"><div class="lbl">Erros</div><div class="val">' + err + '</div></div><div class="cell"><div class="lbl">Restantes</div><div class="val">' + rest + '</div></div><div class="cell"><div class="lbl">Aproveitamento</div><div class="val">' + (resp ? simPct(ok, resp) : 0) + '<small class="muted" style="font-size:13px;font-family:var(--f-body);font-weight:400">%</small></div></div></section>';
+  }
+  function provaCard(p) {
+    return '<article class="card prova"><div class="dia-top"><span class="mono">' + esc(p.banca) + ' · ' + p.ano + '</span><span class="chip mut">' + p.questoes + ' questões</span></div>' +
+      '<h3>' + esc(p.titulo) + '</h3><p class="resumo">' + esc(p.nivel) + '</p><p class="resumo">' + esc(p.estrutura) + '</p><p class="resumo">' + esc(p.foco) + '</p>' +
+      '<div class="links"><a class="btn primary sm" href="' + esc(p.pdf) + '" target="_blank" rel="noopener">Abrir a prova (PDF)</a>' +
+      '<a class="btn sm" href="' + esc(p.ytBusca) + '" target="_blank" rel="noopener">Buscar resolução no YouTube</a>' +
+      '<a class="btn sm" href="' + esc(p.edital) + '" target="_blank" rel="noopener">Edital</a></div></article>';
+  }
+  function simHist() {
+    var at = (state.sim || []).slice(-5).reverse();
+    if (!at.length) return '<p class="vazio">Nenhuma tentativa ainda.</p>';
+    return '<ul class="hist">' + at.map(function (a) {
+      var p = simPct(a.ok, a.total), d = new Date(a.at);
+      return '<li><span class="chip ' + (p >= P.minimo ? 'ok' : 'warn') + '">' + p + '%</span> ' + a.ok + ' de ' + a.total + ' · ' + d.toLocaleDateString('pt-BR') + '</li>';
+    }).join('') + '</ul>';
+  }
+  function simBreakdown(qs) {
+    var by = {};
+    S.picks.forEach(function (p, i) { var a = qs[i].area; by[a] = by[a] || { ok: 0, t: 0 }; by[a].t++; if (p === qs[i].c) by[a].ok++; });
+    return '<div class="actions" style="margin-top:6px">' + Object.keys(by).map(function (a) { return '<span class="chip ' + (by[a].ok / by[a].t * 100 >= P.minimo ? 'ok' : 'warn') + '">' + esc(a) + ': ' + by[a].ok + '/' + by[a].t + '</span>'; }).join('') + '</div>';
+  }
+  function simResultado(qs) {
+    var ok = 0, miss = [];
+    S.picks.forEach(function (p, i) { if (p === qs[i].c) ok++; else miss.push(i); });
+    var p = simPct(ok, qs.length), pass = p >= P.minimo;
+    var h = simPlacar(qs);
+    h += '<section class="card"><div class="resultado"><div class="nota">' + ok + '/' + qs.length + '</div><div><span class="chip ' + (pass ? 'ok' : 'warn') + '">' + p + '% · ' + (pass ? 'acima' : 'abaixo') + ' da meta de ' + P.minimo + '%</span>' + simBreakdown(qs) +
+      '<p style="margin-top:10px;max-width:60ch">' + (pass ? 'Bom resultado. Agora abra o PDF de uma das provas e faça o caderno completo, cronometrado.' : 'Revise as áreas em âmbar, releia o conteúdo ligado a elas e refaça o simulado.') + '</p><div class="actions"><button class="btn primary" type="button" data-act="sim-restart">Refazer o simulado</button><button class="btn" type="button" data-act="sim-quit">Voltar às provas</button></div></div></div></section>';
+    if (miss.length) {
+      h += '<section class="card"><div class="sec-h"><h2 style="font-size:18px">Para revisar</h2><p>' + miss.length + ' questão(ões) errada(s)</p></div><div class="erros">' + miss.map(function (i) {
+        var q = qs[i];
+        return '<div class="erro"><p><b>Q' + (i + 1) + ' · ' + esc(q.area) + '.</b> ' + esc(q.p) + '</p><p>Resposta certa: ' + LETRAS[q.c] + ') ' + esc(q.o[q.c]) + ' ' + esc(q.e) + ' <span class="muted">(assunto de ' + esc(q.src) + ')</span></p></div>';
+      }).join('') + '</div></section>';
+    }
+    return h;
+  }
+  function renderProvas() {
+    var qs = P.simulado;
+    if (S && S.phase === 'done') return simResultado(qs);
+    if (S) {
+      var q = qs[S.i], ans = S.picks[S.i], answered = ans !== undefined;
+      var h = simPlacar(qs);
+      h += '<section class="card"><div class="q-head"><span>QUESTÃO ' + (S.i + 1) + ' DE ' + qs.length + '</span><span>' + esc(q.area).toUpperCase() + '</span></div><p class="q-text">' + esc(q.p) + '</p><div class="opts" role="group" aria-label="Alternativas">';
+      q.o.forEach(function (o, k) {
+        var cls = '';
+        if (answered) { if (k === q.c) cls = 'ok'; else if (k === ans) cls = 'bad'; }
+        h += '<button type="button" class="opt ' + cls + '" data-act="sim-pick" data-k="' + k + '" ' + (answered ? 'disabled' : '') + '><span class="l">' + LETRAS[k] + '</span><span>' + esc(o) + '</span></button>';
+      });
+      h += '</div>';
+      if (answered) {
+        h += '<div class="expl"><b>' + (ans === q.c ? 'Correto' : 'Errado, a certa é ' + LETRAS[q.c]) + '</b>' + esc(q.e) + ' <span class="muted">Assunto de ' + esc(q.src) + '.</span></div>';
+        h += '<div class="actions"><button class="btn primary" type="button" data-act="sim-next">' + (S.i < qs.length - 1 ? 'Próxima questão' : 'Ver resultado') + '</button></div>';
+      }
+      return h + '</section>';
+    }
+    var best = (state.sim || []).length ? Math.max.apply(null, state.sim.map(function (a) { return a.ok / a.total; })) : null;
+    return '<section class="card"><div class="sec-h"><h2>Provas anteriores da FAFIPA (nível médio)</h2><span class="chip">' + P.provas.length + ' provas</span></div>' +
+      '<p style="max-width:70ch">Três provas reais da banca do seu concurso, todas de cargos administrativos de nível médio. Cada cartão leva ao caderno em PDF, ao edital e a uma busca no YouTube pela resolução. O PDF traz a marcação de gabarito preliminar; para o definitivo, consulte o <a href="' + esc(P.fafipa) + '" target="_blank" rel="noopener">site da FAFIPA</a>.</p>' +
+      '<p class="muted" style="font-size:13px;max-width:70ch;margin-top:8px">Os vídeos são links de busca, porque não consegui confirmar um vídeo específico resolvendo cada uma destas provas. Os cadernos ficam hospedados fora deste painel (QConcursos).</p></section>' +
+      '<div class="grid3">' + P.provas.map(provaCard).join('') + '</div>' +
+      '<section class="card"><div class="sec-h"><h2>Simulado misto</h2><span class="chip">' + P.simulado.length + ' questões · ' + C.prova.alternativas + ' alternativas</span></div>' +
+      '<p style="max-width:68ch">Questões originais, reescritas a partir dos assuntos cobrados nas três provas acima (cada questão indica de qual prova veio o assunto). Mistura Português, Matemática, Informática, Direito e Administração. Tempo sugerido: 40 minutos. A meta é ' + P.minimo + '% de acertos, como na prova. Este simulado não altera o progresso dos Dias 1 a 3.</p>' +
+      '<div class="actions"><button class="btn primary" type="button" data-act="sim-start">' + ((state.sim || []).length ? 'Refazer o simulado' : 'Começar o simulado') + '</button>' + (best !== null ? '<span class="chip ' + (best * 100 >= P.minimo ? 'ok' : 'warn') + '">Melhor: ' + Math.round(best * 100) + '%</span>' : '') + '</div></section>' +
+      '<section class="card"><div class="sec-h"><h2 style="font-size:18px">Últimas tentativas</h2></div>' + simHist() + '</section>';
+  }
+  function finishSim() {
+    var qs = P.simulado, ok = 0;
+    S.picks.forEach(function (p, i) { if (p === qs[i].c) ok++; });
+    state.sim = (state.sim || []).concat([{ ok: ok, total: qs.length, at: Date.now() }]).slice(-20);
+    S.phase = 'done'; persist();
+  }
+
   /* ---------- Roteamento e render ---------- */
   function currentTab() { var h = location.hash.replace('#', ''); return TABS.some(function (t) { return t[0] === h; }) ? h : 'plano'; }
   function renderTabs() {
@@ -384,12 +465,13 @@
     else if (tab === 'exercicio') html = renderExercicio();
     else if (tab === 'quiz') html = renderQuiz();
     else if (tab === 'glossario') html = renderGlossario();
+    else if (tab === 'provas') html = renderProvas();
     else if (tab === 'progresso') html = renderProgresso();
     else html = renderPlano();
     v.innerHTML = html;
     if (tab === 'glossario') updateGlossCount();
   }
-  window.addEventListener('hashchange', function () { if (currentTab() !== 'quiz') Q = null; renderAll(); window.scrollTo(0, 0); });
+  window.addEventListener('hashchange', function () { if (currentTab() !== 'quiz') Q = null; if (currentTab() !== 'provas') S = null; renderAll(); window.scrollTo(0, 0); });
 
   /* ---------- Eventos ---------- */
   document.addEventListener('click', function (e) {
@@ -419,6 +501,13 @@
       if (Q.i < qs.length - 1) Q.i++; else finishQuiz();
       renderAll(); window.scrollTo(0, 0); return;
     }
+    if (act === 'sim-start' || act === 'sim-restart') { S = { i: 0, picks: [], phase: 'q' }; renderAll(); window.scrollTo(0, 0); return; }
+    if (act === 'sim-pick') { if (!S || S.picks[S.i] !== undefined) return; S.picks[S.i] = Number(el.getAttribute('data-k')); renderAll(); return; }
+    if (act === 'sim-next') {
+      if (S.i < P.simulado.length - 1) S.i++; else finishSim();
+      renderAll(); window.scrollTo(0, 0); return;
+    }
+    if (act === 'sim-quit') { S = null; renderAll(); window.scrollTo(0, 0); return; }
     if (act === 'gl-area') { G.a = el.getAttribute('data-a'); renderAll(); return; }
   });
   function updateExSummary() {
