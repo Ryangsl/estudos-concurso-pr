@@ -47,9 +47,29 @@
   /* ---------- Utilitários ---------- */
   function $(s, root) { return (root || document).querySelector(s); }
   function getDay(n) { for (var i = 0; i < C.dias.length; i++) if (C.dias[i].n === n) return C.dias[i]; return null; }
-  function maxUnlocked() { var m = 1; C.dias.forEach(function (d) { if (d.liberado && d.n > m) m = d.n; }); return m; }
-  function viewDay() { var d = getDay(state.ui && state.ui.day); return d ? d.n : maxUnlocked(); }
-  function activeDay() { var d = getDay(viewDay()); return d && d.liberado ? d.n : maxUnlocked(); }
+  function dateOf(n) { var p = C.inicio.split('-').map(Number); return new Date(p[0], p[1] - 1, p[2] + n - 1); }
+  function fmtDate(n) {
+    var dt = dateOf(n), w = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'][dt.getDay()];
+    return w + ' ' + String(dt.getDate()).padStart(2, '0') + '/' + String(dt.getMonth() + 1).padStart(2, '0');
+  }
+  function todayN() {
+    var t = new Date(), a = new Date(t.getFullYear(), t.getMonth(), t.getDate());
+    return Math.round((a - dateOf(1)) / 86400000) + 1;
+  }
+  function isToday(n) { return todayN() === n; }
+  function isLate(n) { var d = getDay(n); return todayN() > n && d && d.liberado && !dayStats(d).complete; }
+  /* dia a estudar agora: primeiro dia pronto e incompleto; se tudo estiver completo, o último pronto */
+  function nextDay() {
+    var last = 1;
+    for (var i = 0; i < C.dias.length; i++) {
+      var d = C.dias[i]; if (!d.liberado) continue; last = d.n;
+      if (!dayStats(d).complete) return d.n;
+    }
+    return last;
+  }
+  function maxUnlocked() { return nextDay(); }
+  function viewDay() { var d = getDay(state.ui && state.ui.day); return d ? d.n : nextDay(); }
+  function activeDay() { var d = getDay(viewDay()); return d && d.liberado ? d.n : nextDay(); }
   function fmtPts(n) { return n.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }); }
   function mmss(s) { var m = Math.floor(s / 60), r = s % 60; return (m < 10 ? '0' : '') + m + ':' + (r < 10 ? '0' : '') + r; }
   function norm(s) { return String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); }
@@ -61,7 +81,7 @@
   }
 
   function dayStats(d) {
-    if (!d.liberado) return { blocks: 0, blocksTotal: (d.previa || []).length, ex: 0, exTotal: 0, quizBest: null, attempts: 0, pct: 0, complete: false };
+    if (!d.liberado) return { blocks: 0, blocksTotal: 0, ex: 0, exTotal: 0, quizBest: null, attempts: 0, pct: 0, complete: false };
     var bl = d.blocos.filter(function (b) { return state.checks[b.id]; }).length;
     var ex = d.exercicios.filter(function (e) { return state.ex[e.id] && state.ex[e.id].done; }).length;
     var at = state.attempts.filter(function (a) { return a.dia === d.n; });
@@ -100,9 +120,11 @@
   /* ---------- Aba: Plano ---------- */
   function stampFor(d) {
     var s = dayStats(d);
-    if (!d.liberado) return '<span class="stamp mut">Bloqueado</span>';
+    if (!d.liberado) return '<span class="stamp mut">Em preparação</span>';
     if (s.complete) return '<span class="stamp ok">Concluído</span>';
-    return '<span class="stamp">Liberado</span>';
+    if (isLate(d.n)) return '<span class="stamp late">Atrasado</span>';
+    if (isToday(d.n)) return '<span class="stamp">Hoje</span>';
+    return '<span class="stamp mut">Liberado</span>';
   }
   function splitBar(t) {
     return '<div class="split" role="img" aria-label="Aula ' + t.aula + ' minutos, exercício ' + t.exercicio + ', quiz ' + t.quiz + '">' +
@@ -111,13 +133,13 @@
       '<span class="s3" style="flex:' + t.quiz + '">Quiz ' + t.quiz + '</span></div>';
   }
   function nextStepHtml() {
-    var d = getDay(maxUnlocked()), s = dayStats(d);
+    var d = getDay(nextDay()), s = dayStats(d);
+    if (!d.liberado) {
+      return '<section class="card next"><div><h2>Dia ' + d.n + ' em preparação</h2><p>O conteúdo deste dia ainda está sendo escrito. Volte em instantes.</p></div></section>';
+    }
     if (s.complete) {
-      var nx = getDay(d.n + 1);
-      if (nx) {
-        return '<section class="card next"><div><h2>Dia ' + d.n + ' concluído. Aguardando sua ordem.</h2><p>O Dia ' + nx.n + ' (' + esc(nx.titulo) + ') continua bloqueado. Quando quiser seguir, escreva <b>avançar</b> no chat com o Claude e o dashboard libera o próximo dia.</p></div><a class="btn" href="#progresso">Ver progresso</a></section>';
-      }
-      return '<section class="card next"><div><h2>Curso concluído.</h2><p>Os três dias foram liberados e finalizados. Refaça os quizzes até passar de 60% em todos.</p></div><a class="btn" href="#progresso">Ver progresso</a></section>';
+      var pend = C.dias.filter(function (x) { return !x.liberado; }).length;
+      return '<section class="card next"><div><h2>' + (pend ? 'Dias liberados concluídos.' : 'Curso concluído.') + '</h2><p>' + (pend ? pend + ' dia(s) ainda em preparação.' : 'Os ' + C.dias.length + ' dias foram estudados. Até a prova, refaça os quizzes e os simulados por matéria até passar de 60% em todos.') + '</p></div><a class="btn" href="#provas">Ir aos simulados</a></section>';
     }
     var falta = [], go = 'aula', lab = 'Continuar a aula';
     if (s.blocks < s.blocksTotal) { var rb = s.blocksTotal - s.blocks; falta.push(rb + (rb === 1 ? ' bloco da aula' : ' blocos da aula')); }
@@ -125,24 +147,18 @@
     if (!s.attempts) falta.push('o quiz');
     if (s.blocks === s.blocksTotal) { go = s.ex < s.exTotal ? 'exercicio' : 'quiz'; lab = s.ex < s.exTotal ? 'Ir aos exercícios' : 'Fazer o quiz'; }
     if (!s.blocks && !s.ex && !s.attempts) lab = 'Começar o Dia ' + d.n;
-    return '<section class="card next"><div><h2>Dia ' + d.n + ': ' + esc(d.titulo) + '</h2><p>Faltam ' + (falta.length > 1 ? falta.slice(0, -1).join(', ') + ' e ' + falta[falta.length - 1] : falta[0]) + '. São 60 minutos no total: ' + d.tempo.aula + ' de aula, ' + d.tempo.exercicio + ' de exercício e ' + d.tempo.quiz + ' de quiz.</p></div><a class="btn primary" href="#' + go + '">' + lab + '</a></section>';
+    return '<section class="card next"><div><h2>Dia ' + d.n + ': ' + esc(d.titulo) + '</h2><p>' + fmtDate(d.n) + (isToday(d.n) ? ' (hoje)' : (isLate(d.n) ? ' (atrasado, sem problema: siga daqui)' : '')) + '. Faltam ' + (falta.length > 1 ? falta.slice(0, -1).join(', ') + ' e ' + falta[falta.length - 1] : falta[0]) + '. São 60 minutos no total: ' + d.tempo.aula + ' de aula, ' + d.tempo.exercicio + ' de exercício e ' + d.tempo.quiz + ' de quiz.</p></div><a class="btn primary" href="#' + go + '">' + lab + '</a></section>';
   }
   function diaCard(d) {
     var s = dayStats(d), h = '<article class="card dia ' + (d.liberado ? '' : 'locked') + '">';
-    h += '<div class="dia-top"><span class="mono">DIA ' + d.n + ' · 60 MIN</span>' + stampFor(d) + '</div>';
-    h += '<h3>' + esc(d.titulo) + '</h3><p class="resumo">' + esc(d.resumo) + '</p>' + splitBar(d.tempo);
-    h += '<ul class="lista">';
+    h += '<div class="dia-top"><span class="mono">DIA ' + d.n + ' · ' + fmtDate(d.n).toUpperCase() + '</span>' + stampFor(d) + '</div>';
+    h += '<h3>' + esc(d.titulo) + '</h3><p class="resumo">' + esc(d.resumo) + '</p>';
+    h += '<p class="resumo mono" style="font-size:12px">Edital: ' + esc(d.itens || '') + '</p>' + splitBar(d.tempo) + '<div class="foot">';
     if (d.liberado) {
-      d.blocos.forEach(function (b) { h += '<li class="' + (state.checks[b.id] ? 'ok' : '') + '"><span class="m">' + b.min + ' min</span><span class="t">' + esc(b.titulo) + '</span></li>'; });
-    } else {
-      d.previa.forEach(function (b) { h += '<li><span class="m">' + b.min + ' min</span><span class="t">' + esc(b.t) + '</span></li>'; });
-    }
-    h += '</ul><div class="foot">';
-    if (d.liberado) {
-      h += '<div class="bar ' + (s.complete ? 'ok' : '') + '"><i style="width:' + s.pct + '%"></i></div><p style="margin-top:8px">' + s.pct + '% concluído</p>';
+      h += '<div class="bar ' + (s.complete ? 'ok' : '') + '"><i style="width:' + s.pct + '%"></i></div><p style="margin-top:8px">' + s.pct + '% concluído · ' + d.blocos.length + ' blocos · 60 min</p>';
       h += '<a class="btn ' + (s.complete ? '' : 'primary') + '" href="#aula" data-act="pick-day" data-day="' + d.n + '">Abrir o Dia ' + d.n + '</a>';
     } else {
-      h += '<p>Bloqueado até você pedir. Escreva <b>avançar</b> no chat.</p>';
+      h += '<p>Conteúdo em preparação.</p>';
     }
     return h + '</div></article>';
   }
@@ -150,7 +166,7 @@
     var tq = 0, tp = 0;
     var rows = C.areas.map(function (a) {
       tq += a.q; tp += a.pts;
-      return '<div class="anat-row"><span class="nm">' + a.nome + '</span><div class="track" role="img" aria-label="' + a.nome + ': ' + fmtPts(a.pts) + ' pontos"><i style="width:' + (a.pts / 50 * 100) + '%"></i></div><span class="num">' + a.q + ' questões · ' + String(a.pts).replace('.', ',') + ' pts · Dia ' + a.dias.join(' e ') + '</span></div>';
+      return '<div class="anat-row"><span class="nm">' + a.nome + '</span><div class="track" role="img" aria-label="' + a.nome + ': ' + fmtPts(a.pts) + ' pontos"><i style="width:' + (a.pts / 50 * 100) + '%"></i></div><span class="num">' + a.q + ' questões · ' + String(a.pts).replace('.', ',') + ' pts · Dia' + (a.dias.length > 1 ? 's ' : ' ') + a.dias.join(', ') + '</span></div>';
     }).join('');
     var p = C.prova;
     return '<section class="card"><div class="sec-h"><h2>Anatomia da prova</h2><p>Item 10 do edital. Os Conhecimentos Específicos valem metade da nota.</p></div><div class="anat">' + rows + '</div>' +
@@ -158,20 +174,20 @@
   }
   function mapaHtml() {
     var rows = C.mapa.map(function (m) { return '<tr><td class="cod">' + m.cod + '</td><td>' + esc(m.assunto) + '</td><td class="n">Dia ' + m.dia + '</td><td class="n">' + m.min + ' min</td></tr>'; }).join('');
-    return '<section class="card"><details class="mapa"><summary>Mapa do edital por dia</summary><p class="muted" style="margin-top:8px">Todos os itens do Anexo II do cargo de Agente Administrativo estão distribuídos nos três dias. Nada ficou de fora.</p><div class="tbl-wrap"><table><thead><tr><th>Item do edital</th><th>Assunto</th><th>Dia</th><th>Aula</th></tr></thead><tbody>' + rows + '</tbody></table></div></details></section>';
+    return '<section class="card"><details class="mapa"><summary>Mapa do edital por dia</summary><p class="muted" style="margin-top:8px">Todos os itens do Anexo II do cargo de Agente Administrativo estão distribuídos nos ' + C.dias.length + ' dias. Nada ficou de fora.</p><div class="tbl-wrap"><table><thead><tr><th>Item do edital</th><th>Assunto</th><th>Dia</th><th>Aula</th></tr></thead><tbody>' + rows + '</tbody></table></div></details></section>';
   }
   function renderPlano() {
-    return nextStepHtml() + '<section><div class="sec-h"><h2 style="font-size:22px">Plano dos 3 dias</h2><p>1 hora por dia: aula em checklist, exercício prático e quiz.</p></div><div class="grid3">' + C.dias.map(diaCard).join('') + '</div></section>' + anatomiaHtml() + mapaHtml();
+    return nextStepHtml() + '<section><div class="sec-h"><h2 style="font-size:22px">Plano de ' + C.dias.length + ' dias, 1 hora por dia</h2><p>' + fmtDate(1) + ' a ' + fmtDate(C.dias.length) + ': aula em checklist, exercício prático e quiz. De ' + fmtDate(C.dias.length + 1) + ' até a prova (13/12) ficam livres para revisão, quizzes e simulados por matéria.</p></div><div class="grid2">' + C.dias.map(diaCard).join('') + '</div></section>' + anatomiaHtml() + mapaHtml();
   }
 
   /* ---------- Aba: Aula do dia ---------- */
   function pillsHtml(n) {
     return '<div class="pills" role="group" aria-label="Escolha o dia">' + C.dias.map(function (d) {
-      return '<button type="button" class="pill ' + (d.liberado ? '' : 'lock') + '" data-act="pick-day" data-day="' + d.n + '" aria-pressed="' + (d.n === n) + '">Dia ' + d.n + (d.liberado ? '' : ' (bloqueado)') + '</button>';
+      return '<button type="button" class="pill ' + (d.liberado ? '' : 'lock') + '" title="' + fmtDate(d.n) + '" data-act="pick-day" data-day="' + d.n + '" aria-pressed="' + (d.n === n) + '">Dia ' + d.n + (d.liberado ? '' : ' (em breve)') + '</button>';
     }).join('') + '</div>';
   }
   function travadoHtml(d, what) {
-    return '<section class="card travado"><span class="stamp mut">Aguardando liberação</span><h2>O Dia ' + d.n + ' ainda está bloqueado</h2><p>Você pediu para avançar só quando disser. Escreva <b>avançar</b> no chat com o Claude e eu libero ' + what + ' do Dia ' + d.n + ': ' + esc(d.titulo) + '.</p></section>';
+    return '<section class="card travado"><span class="stamp mut">Em preparação</span><h2>O Dia ' + d.n + ' ainda está sendo escrito</h2><p>' + esc(d.titulo) + ' (' + fmtDate(d.n) + '). Edital: ' + esc(d.itens || '') + '. Volte em instantes para ' + what + '.</p></section>';
   }
   function blocoHtml(b) {
     var done = !!state.checks[b.id];
@@ -185,13 +201,9 @@
   function renderAula() {
     var n = viewDay(), d = getDay(n);
     var h = pillsHtml(n);
-    if (!d.liberado) {
-      h += travadoHtml(d, 'a aula, o exercício e o quiz');
-      h += '<section class="card"><div class="sec-h"><h2>O que vem no Dia ' + d.n + '</h2><p>' + d.tempo.aula + ' min de aula</p></div><ul class="lista">' + d.previa.map(function (b) { return '<li><span class="m">' + b.min + ' min</span><span class="t" style="display:block">' + esc(b.t) + '</span></li>'; }).join('') + '</ul></section>';
-      return h;
-    }
+    if (!d.liberado) return h + travadoHtml(d, 'a aula, o exercício e o quiz');
     var s = dayStats(d);
-    h += '<section class="card aula-h"><div><div class="mono muted" style="font-size:12px;letter-spacing:.08em">DIA ' + d.n + ' · ' + esc(d.area.toUpperCase()) + '</div><h2 class="big">' + esc(d.titulo) + '</h2><p>' + esc(d.resumo) + ' Marque cada bloco quando terminar de estudar.</p></div>' +
+    h += '<section class="card aula-h"><div><div class="mono muted" style="font-size:12px;letter-spacing:.08em">DIA ' + d.n + ' · ' + fmtDate(d.n).toUpperCase() + ' · ' + esc(d.area.toUpperCase()) + '</div><h2 class="big">' + esc(d.titulo) + '</h2><p>' + esc(d.resumo) + ' Marque cada bloco quando terminar de estudar.</p></div>' +
       '<div class="prog-box"><div class="lab"><span>Blocos lidos</span><span id="aula-n">' + s.blocks + ' de ' + s.blocksTotal + '</span></div><div class="bar" id="aula-bar"><i style="width:' + (s.blocks / s.blocksTotal * 100) + '%"></i></div>' + splitBar(d.tempo) + '</div></section>';
     h += d.blocos.map(blocoHtml).join('');
     h += '<div class="actions"><a class="btn primary" href="#exercicio">Ir ao exercício prático</a><a class="btn" href="#quiz">Fazer o quiz do dia</a></div>';
@@ -342,7 +354,7 @@
   }
   function diaProgCard(d) {
     var s = dayStats(d), min = Math.floor((state.study[d.n] || 0) / 60);
-    if (!d.liberado) return '<article class="card dia locked"><div class="dia-top"><span class="mono">DIA ' + d.n + '</span>' + stampFor(d) + '</div><h3>' + esc(d.titulo) + '</h3><p class="resumo">Bloqueado. Escreva avançar no chat para liberar.</p></article>';
+    if (!d.liberado) return '<article class="card dia locked"><div class="dia-top"><span class="mono">DIA ' + d.n + '</span>' + stampFor(d) + '</div><h3>' + esc(d.titulo) + '</h3><p class="resumo">Em preparação.</p></article>';
     var quizTxt = s.quizBest === null ? 'sem tentativa' : Math.round(s.quizBest * 100) + '%';
     return '<article class="card dia"><div class="dia-top"><span class="mono">DIA ' + d.n + '</span>' + stampFor(d) + '</div><h3>' + esc(d.titulo) + '</h3><div class="kv">' +
       '<div class="row"><span>Aula</span><div class="bar"><i style="width:' + (s.blocks / s.blocksTotal * 100) + '%"></i></div><span class="v">' + s.blocks + '/' + s.blocksTotal + '</span></div>' +
@@ -365,9 +377,9 @@
     var ms = '';
     C.dias.forEach(function (d) {
       var s = dayStats(d);
-      ms += '<li><span class="chip ' + (s.complete ? 'ok' : 'mut') + '">' + (s.complete ? 'feito' : (d.liberado ? 'em curso' : 'bloqueado')) + '</span>Dia ' + d.n + ' completo (aula, exercícios e quiz)</li>';
+      ms += '<li><span class="chip ' + (s.complete ? 'ok' : 'mut') + '">' + (s.complete ? 'feito' : (d.liberado ? 'em curso' : 'em preparação')) + '</span>Dia ' + d.n + ' (' + fmtDate(d.n) + ') completo</li>';
     });
-    return '<section class="card prog-top">' + ringHtml(p) + '<div><h2>Seu progresso</h2><p class="muted" style="margin-top:6px;max-width:58ch">Cada dia vale um terço do curso: blocos de aula, exercícios corrigidos e ao menos uma tentativa de quiz.</p><div class="actions" style="margin-top:12px"><span class="chip">' + tot + ' min estudados</span><span class="chip">' + state.attempts.length + ' quizzes feitos</span><span class="chip">' + glo + ' termos no glossário</span></div></div></section>' +
+    return '<section class="card prog-top">' + ringHtml(p) + '<div><h2>Seu progresso</h2><p class="muted" style="margin-top:6px;max-width:58ch">Cada dia tem o mesmo peso: blocos de aula, exercícios corrigidos e ao menos uma tentativa de quiz.</p><div class="actions" style="margin-top:12px"><span class="chip">' + tot + ' min estudados</span><span class="chip">' + state.attempts.length + ' quizzes feitos</span><span class="chip">' + glo + ' termos no glossário</span></div></div></section>' +
       '<div class="grid3">' + C.dias.map(diaProgCard).join('') + '</div>' +
       '<section class="grid2"><div class="card"><div class="sec-h"><h2 style="font-size:18px">Desempenho nos quizzes</h2></div>' + chartHtml() + '</div><div class="card"><div class="sec-h"><h2 style="font-size:18px">Marcos</h2></div><ul class="mile">' + ms + '</ul></div></section>';
   }

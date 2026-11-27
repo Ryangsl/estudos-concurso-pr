@@ -164,6 +164,7 @@ td.n { font-family: var(--f-mono); white-space: nowrap; }
 .pills { display: flex; gap: 8px; flex-wrap: wrap; }
 .pill { font-family: var(--f-display); font-stretch: 112%; font-weight: 700; font-size: 13px; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; }
 .pill[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.stamp.late { background: var(--warn-bg, #fdf0d5); color: var(--warn, #8a5a00); border-color: var(--warn, #8a5a00); }
 .pill.lock { color: var(--muted); border-style: dashed; }
 .aula-h { display: grid; grid-template-columns: 1fr 260px; gap: 20px; align-items: center; }
 @media (max-width: 760px) { .aula-h { grid-template-columns: 1fr; } }
@@ -292,7 +293,7 @@ footer.fim { padding: 0 0 40px; color: var(--muted); font-size: 13px; }
     <div>
       <div class="eyebrow">Processo 04/2026 · FAFIPA · Prefeitura de Curitiba</div>
       <h1>Agente Administrativo</h1>
-      <p class="sub">Nível médio, 40h, R$ 3.027,73. Curso de 3 dias com 1 hora por dia, montado sobre o Anexo II do edital.</p>
+      <p class="sub">Nível médio, 40h, R$ 3.027,73. Curso de 8 dias com 1 hora por dia, montado sobre o Anexo II do edital.</p>
     </div>
     <div class="side">
       <div class="tile" id="t-prova"><div class="lbl">Prova em 13/12/2026</div><div class="val"><span id="dias">0</span><small>dias</small></div></div>
@@ -308,6 +309,7 @@ footer.fim { padding: 0 0 40px; color: var(--muted); font-size: 13px; }
 <main class="wrap" id="view" tabindex="-1"></main>
 <div class="wrap"><footer class="fim">Fonte: Edital Normativo nº 4/2026 – PMC (Anexos I, II e III e item 10). A prova considera a legislação na redação vigente na data de aplicação (item 20.19).</footer></div>
 <script src="conteudo.js"></script>
+<script src="d02.js"></script>
 <script src="provas.js"></script>
 <script src="simulados.js"></script>
 <script src="app.js"></script>

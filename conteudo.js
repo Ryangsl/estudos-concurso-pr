@@ -1,28 +1,31 @@
 /* Conteúdo do curso. Fonte: Edital Normativo nº 4/2026 – PMC (Anexo II, cargo Agente Administrativo). */
 window.CURSO = {
   prova: { data: "2026-12-13", questoes: 40, alternativas: 5, horas: 4, minimo: 60, ptsQuestao: 2.5 },
+  inicio: "2026-11-26",
 
   areas: [
-    { id: "esp", nome: "Conhecimentos Específicos", q: 20, pts: 50, dias: [1, 2] },
-    { id: "pt", nome: "Língua Portuguesa", q: 5, pts: 12.5, dias: [3] },
-    { id: "rl", nome: "Raciocínio Lógico", q: 5, pts: 12.5, dias: [3] },
-    { id: "inf", nome: "Noções de Informática", q: 5, pts: 12.5, dias: [3] },
-    { id: "leg", nome: "Legislação", q: 5, pts: 12.5, dias: [2] }
+    { id: "esp", nome: "Conhecimentos Específicos", q: 20, pts: 50, dias: [1, 2, 4, 5] },
+    { id: "pt", nome: "Língua Portuguesa", q: 5, pts: 12.5, dias: [6] },
+    { id: "rl", nome: "Raciocínio Lógico", q: 5, pts: 12.5, dias: [7] },
+    { id: "inf", nome: "Noções de Informática", q: 5, pts: 12.5, dias: [8] },
+    { id: "leg", nome: "Legislação", q: 5, pts: 12.5, dias: [2, 3, 4, 5] }
   ],
+
+
 
   mapa: [
     { cod: "2.1", assunto: "Fundamentos da Administração Pública: princípios, organização, PODC, processos, ambiente de trabalho, pessoas e orçamento", dia: 1, min: 22 },
     { cod: "2.2.1 a 2.2.4", assunto: "Atos administrativos, bens públicos, serviços públicos e Lei 14.133/2021 (licitações)", dia: 1, min: 18 },
-    { cod: "1.4.4 e 2.3", assunto: "Constituição Federal: artigos do edital e Direito Constitucional", dia: 2, min: 10 },
-    { cod: "1.4.5 e 2.2.7", assunto: "Improbidade (Leis 8.429/1992 e 14.230/2021) e responsabilidade dos agentes públicos", dia: 2, min: 5 },
-    { cod: "2.4 e 1.4.7", assunto: "Ética, relacionamento e atendimento; Lei 13.460/2017; Lei 10.048/2000", dia: 2, min: 6 },
-    { cod: "2.5", assunto: "Gestão da informação, arquivologia (Lei 8.159/1991), correspondência comercial e redação oficial", dia: 2, min: 7 },
-    { cod: "1.4.1 a 1.4.3, 2.2.5 e 2.2.6", assunto: "Lei Orgânica de Curitiba, Estatuto 1.656/1958, Lei 7.671/1991, Lei 16.466/2024 e processo disciplinar", dia: 2, min: 8 },
-    { cod: "1.4.6, 1.4.8 a 1.4.10", assunto: "LAI (12.527/2011), ECA (arts. iniciais), LINDB (arts. 20 a 30) e LGPD (Cap. IV)", dia: 2, min: 4 },
-    { cod: "1.1", assunto: "Língua Portuguesa (12 tópicos do edital)", dia: 3, min: 15 },
-    { cod: "1.2", assunto: "Raciocínio Lógico (19 tópicos do edital)", dia: 3, min: 15 },
-    { cod: "1.3", assunto: "Noções de Informática (14 tópicos do edital)", dia: 3, min: 10 }
+    { cod: "1.4.4 e 2.3", assunto: "Constituição: princípios fundamentais, direitos e garantias, poder constituinte, hierarquia, interpretação, Estado (arts. 18, 19, 29, 30) e Administração Pública (arts. 37 a 41)", dia: 2, min: 40 },
+    { cod: "1.4.4, 1.4.5, 2.2.7, 1.4.9", assunto: "Poderes (CF arts. 44 a 75), responsabilidade dos agentes públicos, improbidade (Leis 8.429/1992 e 14.230/2021) e LINDB (arts. 20 a 30)", dia: 3, min: 40 },
+    { cod: "1.4.1 a 1.4.3, 2.2.5, 2.2.6", assunto: "Lei Orgânica de Curitiba, Lei 7.671/1991, Estatuto 1.656/1958 com processo disciplinar e Lei 16.466/2024 (processo administrativo)", dia: 4, min: 40 },
+    { cod: "2.4, 1.4.6 a 1.4.8, 1.4.10, 2.5", assunto: "Ética e atendimento (Leis 13.460/2017 e 10.048/2000), LAI, ECA, LGPD, arquivologia (Lei 8.159/1991) e redação oficial", dia: 5, min: 40 },
+    { cod: "1.1", assunto: "Língua Portuguesa (12 tópicos do edital)", dia: 6, min: 40 },
+    { cod: "1.2", assunto: "Raciocínio Lógico (19 tópicos do edital)", dia: 7, min: 40 },
+    { cod: "1.3", assunto: "Noções de Informática (14 tópicos do edital) e revisão final", dia: 8, min: 40 }
   ],
+
+
 
   dias: [
     /* ===================== DIA 1 ===================== */
@@ -300,37 +303,82 @@ window.CURSO = {
       ]
     },
 
-    /* ===================== DIA 2 (bloqueado) ===================== */
+    /* ===================== DIA 2 ===================== */
     {
       n: 2,
       liberado: false,
-      titulo: "Constituição, Legislação, Atendimento e Redação Oficial",
+      titulo: "Constituição Federal: direitos, Estado e Administração Pública",
       area: "Conhecimentos Específicos e Legislação",
-      resumo: "Constituição Federal, improbidade, ética e atendimento, arquivologia, redação oficial e as leis municipais e federais do edital.",
+      resumo: "Princípios fundamentais, direitos e garantias, poder constituinte, hierarquia das normas, interpretação, organização do Estado e Administração Pública (arts. 37 a 41).",
+      itens: "1.4.4 (arts. 1 a 19, 29, 30, 37 a 41) e 2.3",
       tempo: { aula: 40, exercicio: 10, quiz: 10 },
-      previa: [
-        { min: 10, cod: "1.4.4 e 2.3", t: "Constituição Federal: princípios fundamentais, direitos e garantias, poder constituinte, hierarquia das normas, interpretação, Administração Pública (arts. 37 a 41), organização do Estado e dos Poderes" },
-        { min: 5, cod: "1.4.5 e 2.2.7", t: "Responsabilidade dos agentes públicos e improbidade administrativa (Leis 8.429/1992 e 14.230/2021)" },
-        { min: 6, cod: "2.4 e 1.4.7", t: "Ética, integridade, transparência, relações interpessoais, comunicação, Lei 13.460/2017 e prioridade de atendimento (Lei 10.048/2000)" },
-        { min: 7, cod: "2.5", t: "Sistemas de informação, arquivologia e gestão documental (Lei 8.159/1991), correspondência comercial e redação oficial" },
-        { min: 8, cod: "1.4.1 a 1.4.3, 2.2.5, 2.2.6", t: "Lei Orgânica de Curitiba, Estatuto dos Funcionários (Lei 1.656/1958), Lei 7.671/1991, Lei 16.466/2024 e processo disciplinar" },
-        { min: 4, cod: "1.4.6, 1.4.8 a 1.4.10", t: "Lei de Acesso à Informação, ECA (disposições preliminares e direitos fundamentais), LINDB (arts. 20 a 30) e LGPD (Capítulo IV)" }
-      ]
+      blocos: [], exercicios: [], quiz: []
     },
-
-    /* ===================== DIA 3 (bloqueado) ===================== */
+    /* ===================== DIA 3 ===================== */
     {
       n: 3,
       liberado: false,
-      titulo: "Português, Raciocínio Lógico, Informática e simulado",
-      area: "Conhecimentos Básicos",
-      resumo: "Os três blocos de conhecimentos básicos e um simulado final misto.",
+      titulo: "Poderes, responsabilidade dos agentes e improbidade",
+      area: "Legislação e Conhecimentos Específicos",
+      resumo: "CF arts. 44 a 75, responsabilidade civil, penal e administrativa, Leis 8.429/1992 e 14.230/2021 e LINDB (arts. 20 a 30).",
+      itens: "1.4.4 (arts. 44 a 75), 1.4.5, 1.4.9 e 2.2.7",
       tempo: { aula: 40, exercicio: 10, quiz: 10 },
-      previa: [
-        { min: 15, cod: "1.1", t: "Língua Portuguesa: interpretação, variações e gêneros, coesão e coerência, ortografia e acentuação, classes de palavras, semântica, sintaxe, concordância, pontuação, porquês e figuras de linguagem" },
-        { min: 15, cod: "1.2", t: "Raciocínio Lógico: quatro operações, porcentagem, juros simples, razão, proporção e regra de três, estatística, probabilidade, sequências, geometria básica e tabelas e gráficos" },
-        { min: 10, cod: "1.3", t: "Informática: hardware e software, atalhos, arquivos, segurança, Windows 10/11 e Ubuntu, Word e Excel 2016, navegadores, nuvem, e-mail (Outlook, Gmail, Zimbra) e IA generativa" }
-      ]
+      blocos: [], exercicios: [], quiz: []
+    },
+    /* ===================== DIA 4 ===================== */
+    {
+      n: 4,
+      liberado: false,
+      titulo: "Legislação de Curitiba: Lei Orgânica, Executivo, Estatuto e processo",
+      area: "Legislação e Conhecimentos Específicos",
+      resumo: "Lei Orgânica, Lei 7.671/1991, Estatuto 1.656/1958 com processo disciplinar e Lei 16.466/2024 (processo administrativo).",
+      itens: "1.4.1 a 1.4.3, 2.2.5 e 2.2.6",
+      tempo: { aula: 40, exercicio: 10, quiz: 10 },
+      blocos: [], exercicios: [], quiz: []
+    },
+    /* ===================== DIA 5 ===================== */
+    {
+      n: 5,
+      liberado: false,
+      titulo: "Ética, atendimento, transparência, dados e documentos",
+      area: "Conhecimentos Específicos e Legislação",
+      resumo: "Ética e integridade, Leis 13.460/2017 e 10.048/2000, LAI, ECA, LGPD (Cap. IV), arquivologia e redação oficial.",
+      itens: "1.4.6 a 1.4.8, 1.4.10, 2.4 e 2.5",
+      tempo: { aula: 40, exercicio: 10, quiz: 10 },
+      blocos: [], exercicios: [], quiz: []
+    },
+    /* ===================== DIA 6 ===================== */
+    {
+      n: 6,
+      liberado: false,
+      titulo: "Língua Portuguesa",
+      area: "Conhecimentos Básicos",
+      resumo: "Interpretação, variação linguística, gêneros, coesão, ortografia, classes de palavras, sintaxe, concordância, pontuação, porquês e literatura.",
+      itens: "1.1",
+      tempo: { aula: 40, exercicio: 10, quiz: 10 },
+      blocos: [], exercicios: [], quiz: []
+    },
+    /* ===================== DIA 7 ===================== */
+    {
+      n: 7,
+      liberado: false,
+      titulo: "Raciocínio Lógico",
+      area: "Conhecimentos Básicos",
+      resumo: "Operações, geometria, estatística, sequências, probabilidade, proporção, regra de três, porcentagem e juros simples.",
+      itens: "1.2",
+      tempo: { aula: 40, exercicio: 10, quiz: 10 },
+      blocos: [], exercicios: [], quiz: []
+    },
+    /* ===================== DIA 8 ===================== */
+    {
+      n: 8,
+      liberado: false,
+      titulo: "Noções de Informática e revisão final",
+      area: "Conhecimentos Básicos",
+      resumo: "Hardware, software, atalhos, arquivos, segurança, Windows e Ubuntu, Word, Excel, navegadores, nuvem, e-mail, IA e revisão final.",
+      itens: "1.3",
+      tempo: { aula: 40, exercicio: 10, quiz: 10 },
+      blocos: [], exercicios: [], quiz: []
     }
   ],
 
@@ -422,4 +470,11 @@ window.CURSO = {
     { t: "Agente de contratação", d: "Servidor que conduz a licitação. No pregão, recebe o nome de pregoeiro.", a: "Licitações", dia: 1 },
     { t: "Homologação", d: "Ato da autoridade superior que confirma a regularidade da licitação e autoriza a contratação.", a: "Licitações", dia: 1 }
   ]
+};
+
+/* Cada arquivo dNN.js chama CURSO.add(n, {blocos, exercicios, quiz, gloss}) e libera o dia. */
+window.CURSO.add = function (n, o) {
+  var d = window.CURSO.dias[n - 1];
+  d.blocos = o.blocos; d.exercicios = o.exercicios; d.quiz = o.quiz; d.liberado = true;
+  (o.gloss || []).forEach(function (g) { g.dia = n; window.CURSO.glossario.push(g); });
 };
